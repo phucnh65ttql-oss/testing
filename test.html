@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>bạn có bị vấn đề kỹ năng?</title>
+    <style>
+        :root {
+            --primary: #3498db;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --special: #f1c40f; 
+            --bg: #2c3e50;
+            --text: #ecf0f1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .container {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            text-align: center;
+            width: 400px;
+            max-width: 90%;
+        }
+
+        /* --- SETUP SCREEN --- */
+        .input-group { margin-bottom: 15px; text-align: left; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select { width: 100%; padding: 10px; border-radius: 5px; border: none; font-size: 1rem; }
+        
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1.2rem;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+            transition: 0.2s;
+            margin-top: 10px;
+        }
+        button:hover { opacity: 0.9; transform: scale(1.02); }
+
+        #game-screen, #result-screen { display: none; }
+
+        .timer-bar {
+            width: 100%; height: 10px; background: #555;
+            border-radius: 5px; margin-bottom: 20px; overflow: hidden;
+        }
+        .timer-fill {
+            height: 100%; background: var(--primary); width: 100%;
+            transition: width 0.05s linear;
+        }
+
+        .key-display {
+            font-size: 6rem;
+            font-weight: bold;
+            background: rgba(255,255,255,0.05);
+            border: 4px solid var(--text);
+            border-radius: 15px;
+            width: 130px;
+            height: 130px;
+            line-height: 130px;
+            margin: 25px auto;
+            text-transform: uppercase;
+            transition: transform 0.1s, background-color 0.1s, border-color 0.1s;
+        }
+
+        .correct {
+            border-color: var(--success) !important;
+            color: var(--success) !important;
+            background-color: rgba(46, 204, 113, 0.2) !important;
+            transform: scale(1.25);
+            box-shadow: 0 0 20px rgba(46, 204, 113, 0.6);
+        }
+
+        .wrong {
+            animation: shake 0.4s;
+            border-color: var(--danger) !important;
+            color: var(--danger) !important;
+            background-color: rgba(231, 76, 60, 0.2) !important;
+            box-shadow: 0 0 20px rgba(231, 76, 60, 0.6);
+        }
+
+        @keyframes shake {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            20% { transform: translate(-5px, 0) rotate(-5deg); }
+            40% { transform: translate(5px, 0) rotate(5deg); }
+            60% { transform: translate(-5px, 0) rotate(-5deg); }
+            80% { transform: translate(5px, 0) rotate(5deg); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+
+        .stats { display: flex; justify-content: space-between; font-size: 1.2rem; margin-top: 20px; }
+
+        #result-message { font-size: 2rem; margin-bottom: 20px; font-weight: bold; }
+        
+        .success-msg { color: var(--success); }
+        .fail-msg { color: var(--danger); }
+        
+        .easter-egg-msg { 
+            color: var(--special); 
+            text-shadow: 0 0 10px rgba(241, 196, 15, 0.5);
+            animation: pop 0.5s ease infinite alternate;
+        }
+
+        @keyframes pop {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="setup-screen">
+            <h2>Cấu Hình Nút</h2>
+            <div class="input-group">
+                <label>Các phím (ví dụ: wasd):</label>
+                <input type="text" id="key-pool" value="wasd">
+            </div>
+            <div class="input-group">
+                <label>Độ dài chuỗi (5 hoặc 6):</label>
+                <select id="target-length">
+                    <option value="5">5 phím</option>
+                    <option value="6">6 phím</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>Thời gian (giây):</label>
+                <input type="number" id="time-limit" value="5" max="10" min="1">
+            </div>
+            <button onclick="startGame()">Bắt đầu</button>
+        </div>
+
+        <div id="game-screen">
+            <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+            <div>Mục tiêu: <span id="current-progress">0</span> / <span id="total-target">5</span></div>
+            
+            <div class="key-display" id="key-display">?</div>
+            
+            <div class="stats">
+                <span>Time: <span id="time-display">0.00</span>s</span>
+            </div>
+        </div>
+
+        <div id="result-screen">
+            <div id="result-message"></div>
+            <p id="result-detail"></p>
+            <button onclick="resetGame()">Chơi lại</button>
+        </div>
+    </div>
+
+    <script>
+        let keyPool = [];
+        let initialLength = 5;
+        let currentTargetLength = 5;
+        let currentProgress = 0;
+        let maxTime = 10;
+        let currentTime = 0;
+        let timerInterval;
+        let currentKey = '';
+        let isPlaying = false;
+        const MAX_PENALTY_LENGTH = 8;
+
+        const setupScreen = document.getElementById('setup-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const keyDisplay = document.getElementById('key-display');
+        const progressDisplay = document.getElementById('current-progress');
+        const targetDisplay = document.getElementById('total-target');
+        const timeDisplay = document.getElementById('time-display');
+        const timerFill = document.getElementById('timer-fill');
+
+        function startGame() {
+            const poolInput = document.getElementById('key-pool').value.trim();
+            if (!poolInput) { alert("Nhập phím để chơi!"); return; }
+            keyPool = [...new Set(poolInput.toLowerCase().split('').filter(c => c !== ' '))];
+            
+            initialLength = parseInt(document.getElementById('target-length').value);
+            currentTargetLength = initialLength;
+            
+            let timeInput = parseFloat(document.getElementById('time-limit').value);
+            maxTime = Math.min(Math.max(timeInput, 1), 10);
+
+            currentProgress = 0;
+            currentTime = maxTime;
+            isPlaying = true;
+            
+            setupScreen.style.display = 'none';
+            resultScreen.style.display = 'none';
+            gameScreen.style.display = 'block';
+            
+            updateStatsUI();
+            generateNextKey();
+            startTimer();
+        }
+
+        function generateNextKey() {
+            const randomIndex = Math.floor(Math.random() * keyPool.length);
+            currentKey = keyPool[randomIndex];
+            keyDisplay.textContent = currentKey.toUpperCase();
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            const startTime = Date.now();
+            timerInterval = setInterval(() => {
+                const elapsed = (Date.now() - startTime) / 1000;
+                currentTime = maxTime - elapsed;
+
+                if (currentTime <= 0) {
+                    currentTime = 0;
+                    endGame(false, "GÀ VCL!");
+                }
+                
+                timeDisplay.textContent = currentTime.toFixed(2);
+                const percent = (currentTime / maxTime) * 100;
+                timerFill.style.width = percent + "%";
+                if(percent < 30) timerFill.style.background = "#e74c3c";
+                else timerFill.style.background = "#3498db";
+
+            }, 50);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (!isPlaying) return;
+            const pressedKey = e.key.toLowerCase();
+            if (keyPool.indexOf(pressedKey) === -1 && pressedKey.length > 1) return;
+
+            if (pressedKey === currentKey) {
+                handleCorrectInput();
+            } else {
+                handleWrongInput();
+            }
+        });
+
+        function handleCorrectInput() {
+            keyDisplay.classList.remove('wrong');
+            keyDisplay.classList.add('correct');
+            setTimeout(() => keyDisplay.classList.remove('correct'), 150);
+
+            currentProgress++;
+            if (currentProgress >= currentTargetLength) {
+                if (maxTime <= 2) {
+                    endGame(true, "DCM CHEATER LỎD", true);
+                } else {
+                    endGame(true, "Bạn thì kinh rồi!", false);
+                }
+            } else {
+                updateStatsUI();
+                generateNextKey();
+            }
+        }
+
+        function handleWrongInput() {
+            keyDisplay.classList.remove('correct');
+            keyDisplay.classList.add('wrong');
+            setTimeout(() => keyDisplay.classList.remove('wrong'), 400);
+
+            currentProgress = 0;
+            if (currentTargetLength < MAX_PENALTY_LENGTH) currentTargetLength++;
+            
+            updateStatsUI();
+            generateNextKey();
+        }
+
+        function updateStatsUI() {
+            progressDisplay.textContent = currentProgress;
+            targetDisplay.textContent = currentTargetLength;
+        }
+
+        function endGame(isWin, message, isEasterEgg = false) {
+            isPlaying = false;
+            clearInterval(timerInterval);
+            gameScreen.style.display = 'none';
+            resultScreen.style.display = 'block';
+            
+            const msgEl = document.getElementById('result-message');
+            msgEl.textContent = message;
+            msgEl.className = '';
+            
+            if (isEasterEgg) {
+                msgEl.classList.add('easter-egg-msg'); 
+            } else if (isWin) {
+                msgEl.classList.add('success-msg');
+            } else {
+                msgEl.classList.add('fail-msg');
+            }
+            
+            document.getElementById('result-detail').textContent = 
+                isWin ? `Hoàn thành chuỗi ${currentTargetLength} phím trong ${maxTime}s.` : `Thất bại! Dừng lại ở ${currentProgress}/${currentTargetLength}.`;
+        }
+
+        function resetGame() {
+            resultScreen.style.display = 'none';
+            setupScreen.style.display = 'block';
+            timerFill.style.background = "#3498db";
+        }
+    </script>
+</body>
+</html>
